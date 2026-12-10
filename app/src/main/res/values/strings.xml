@@ -1,0 +1,91 @@
+<resources>
+    <string name="app_name">Bhasha Bridge</string>
+    <string name="app_tagline">Every Language. One Connection.</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_voice">Voice</string>
+    <string name="nav_camera">Camera</string>
+    <string name="nav_history">History</string>
+    <string name="nav_profile">Profile</string>
+
+    <!-- Home Screen -->
+    <string name="detect_language">Detect Language</string>
+    <string name="enter_text_hint">Type or paste text in any language…</string>
+    <string name="action_translate">Translate</string>
+    <string name="action_translating">Translating…</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_paste">Paste</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_listen">Listen</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_share">Share</string>
+    <string name="action_swap_languages">Swap languages</string>
+    <string name="action_save_phrasebook">Save offline</string>
+    <string name="action_favorite">Bookmark translation</string>
+    <string name="section_quick_shortcuts">Quick Language Shortcuts</string>
+    <string name="section_daily_word">Daily Word</string>
+    <string name="section_explore_tools">Language Tools</string>
+    <string name="section_recent_translations">Recently Translated</string>
+
+    <!-- Tools -->
+    <string name="tool_dictionary">Dictionary</string>
+    <string name="tool_dictionary_desc">Meanings, synonyms &amp; examples</string>
+    <string name="tool_learning">Learning Mode</string>
+    <string name="tool_learning_desc">Vocab, phrases &amp; AI quizzes</string>
+    <string name="tool_phrasebook">Offline Phrasebook</string>
+    <string name="tool_phrasebook_desc">Works without internet</string>
+    <string name="tool_conversation">Conversation</string>
+    <string name="tool_conversation_desc">Live two-person dialogue</string>
+
+    <!-- Voice & Conversation -->
+    <string name="voice_mode_solo">Voice Translator</string>
+    <string name="voice_mode_conversation">Conversation</string>
+    <string name="voice_tap_to_speak">Tap microphone to speak</string>
+    <string name="voice_listening">Listening…</string>
+    <string name="voice_processing">Translating speech…</string>
+    <string name="voice_permission_rationale">Microphone access lets Bhasha Bridge listen to your speech and translate it in real time.</string>
+    <string name="conversation_clear">Clear Conversation</string>
+    <string name="conversation_empty_title">Two-Person Live Bridge</string>
+    <string name="conversation_empty_body">Choose two languages below. Person A and Person B can tap their microphones in turn for instant spoken and written translation.</string>
+
+    <!-- Camera OCR -->
+    <string name="camera_title">Camera Translator</string>
+    <string name="camera_capture">Capture</string>
+    <string name="camera_gallery">Gallery</string>
+    <string name="camera_mode_hybrid">Smart Hybrid OCR</string>
+    <string name="camera_mode_ai_vision">AI Vision (100+ Scripts)</string>
+    <string name="camera_permission_rationale">Camera access lets you scan signs, menus, and documents directly. You can also choose any photo from your gallery without granting camera permission.</string>
+    <string name="camera_original_text">Extracted Text</string>
+    <string name="camera_translated_text">Translated Text</string>
+
+    <!-- History, Favorites & Phrasebook -->
+    <string name="tab_history">History</string>
+    <string name="tab_favorites">Favorites</string>
+    <string name="tab_phrasebook">Phrasebook</string>
+    <string name="search_history_hint">Search translations or phrases…</string>
+    <string name="clear_all_history">Clear All</string>
+    <string name="add_phrase">Add Phrase</string>
+    <string name="offline_ready_badge">100% Offline Ready</string>
+
+    <!-- Profile & Settings -->
+    <string name="profile_title">Profile &amp; Settings</string>
+    <string name="settings_appearance">Appearance &amp; Theme</string>
+    <string name="settings_app_language">App Language</string>
+    <string name="settings_translation_prefs">Translation Preferences</string>
+    <string name="settings_speech">Speech &amp; Audio</string>
+    <string name="settings_privacy_policy">Privacy Policy</string>
+    <string name="settings_about">About Bhasha Bridge</string>
+    <string name="settings_help">Help &amp; Support</string>
+
+    <!-- Info Copy -->
+    <string name="privacy_policy_body">Bhasha Bridge is designed with privacy first.\n\n• Local Storage: Your translation history, favorites, offline phrasebook, learning progress, and profile settings remain stored privately on your device using local SQLite and DataStore.\n• AI Translation: Text or scanned images you explicitly choose to translate are sent securely via Firebase AI Logic with App Check attestation to Google Gemini solely to produce your translation.\n• Least-Privilege Permissions: Microphone and camera permissions are requested only when you activate Voice or Camera translation. Gallery selection uses the zero-permission Android Photo Picker.\n• Full Control: You can delete individual history entries or clear all saved data at any time.</string>
+    <string name="about_app_body">Bhasha Bridge — Every Language. One Connection.\n\nVersion 1.0\n\nBuilt with Kotlin, Jetpack Compose, Material Design 3, Firebase AI Logic (Google Gemini), ML Kit On-Device Text Recognition, Android SpeechRecognizer, Text-to-Speech, and Room Database.\n\nDesigned to make natural, context-aware multilingual communication effortless across 100+ languages.</string>
+
+    <!-- Errors & Offline -->
+    <string name="error_empty_input">Enter or paste text before translating.</string>
+    <string name="error_offline">You appear to be offline. Check your connection, or switch to the Offline Phrasebook for saved phrases.</string>
+    <string name="action_retry">Retry</string>
+    <string name="copied_to_clipboard">Copied to clipboard</string>
+    <string name="saved_to_phrasebook">Saved to Offline Phrasebook</string>
+</resources>

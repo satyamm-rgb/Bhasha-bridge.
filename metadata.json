@@ -1,0 +1,6 @@
+{
+  "name": "Bhasha Bridge",
+  "description": "Every Language. One Connection. AI-powered multilingual translator with voice, live conversation, hybrid camera OCR, dictionary, learning quizzes, and offline phrasebook.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
