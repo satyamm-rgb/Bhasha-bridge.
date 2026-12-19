@@ -58,3 +58,30 @@ data class LearningProgressEntity(
     val streakCount: Int = 0,
     val lastPracticedAt: Long = System.currentTimeMillis()
 )
+
+@Entity(tableName = "dictionary_cache")
+data class DictionaryCacheEntity(
+    @PrimaryKey val cacheKey: String,
+    val word: String,
+    val sourceLangCode: String,
+    val targetLangCode: String,
+    val languageName: String,
+    val targetLanguageName: String,
+    val phonetic: String,
+    val partOfSpeech: String,
+    val translation: String,
+    val definitionsJson: String,
+    val synonymsJson: String,
+    val examplesJson: String,
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "lesson_cache")
+data class LessonCacheEntity(
+    @PrimaryKey val cacheKey: String,
+    val targetLangCode: String,
+    val topic: String,
+    val isPhrases: Boolean,
+    val itemsJson: String,
+    val updatedAt: Long = System.currentTimeMillis()
+)

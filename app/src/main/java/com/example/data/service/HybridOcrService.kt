@@ -109,6 +109,11 @@ class HybridOcrService(
         )
     }
 
+    suspend fun extractTextOffline(bitmap: Bitmap): String {
+        val safeBitmap = scaleDownIfNeeded(bitmap)
+        return runLocalMlKitOcr(safeBitmap)
+    }
+
     private suspend fun runLocalMlKitOcr(bitmap: Bitmap): String {
         val inputImage = InputImage.fromBitmap(bitmap, 0)
         val devanagariText = try {

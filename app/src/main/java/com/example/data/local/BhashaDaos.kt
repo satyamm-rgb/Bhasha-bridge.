@@ -11,6 +11,9 @@ interface TranslationDao {
     @Query("SELECT * FROM translation_history ORDER BY timestamp DESC")
     fun observeAll(): Flow<List<TranslationRecordEntity>>
 
+    @Query("SELECT * FROM translation_history ORDER BY timestamp DESC LIMIT 250")
+    suspend fun getRecentSnapshot(): List<TranslationRecordEntity>
+
     @Query("SELECT * FROM translation_history ORDER BY timestamp DESC LIMIT :limit")
     fun observeRecent(limit: Int = 6): Flow<List<TranslationRecordEntity>>
 
@@ -64,6 +67,9 @@ interface PhrasebookDao {
     @Query("SELECT COUNT(*) FROM offline_phrasebook")
     suspend fun countOnce(): Int
 
+    @Query("SELECT * FROM offline_phrasebook")
+    suspend fun getAllOnce(): List<PhrasebookEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entry: PhrasebookEntity): Long
 
@@ -79,6 +85,9 @@ interface DailyWordDao {
     @Query("SELECT * FROM daily_word_cache WHERE cacheKey = :cacheKey LIMIT 1")
     suspend fun getByKey(cacheKey: String): DailyWordCacheEntity?
 
+    @Query("SELECT * FROM daily_word_cache WHERE targetLangCode = :targetLangCode ORDER BY dateKey DESC LIMIT 1")
+    suspend fun getLatestForLanguage(targetLangCode: String): DailyWordCacheEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entity: DailyWordCacheEntity)
 }
@@ -93,4 +102,25 @@ interface LearningProgressDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: LearningProgressEntity)
+}
+
+@Dao
+interface DictionaryCacheDao {
+    @Query("SELECT * FROM dictionary_cache WHERE cacheKey = :cacheKey LIMIT 1")
+    suspend fun getByKey(cacheKey: String): DictionaryCacheEntity?
+
+    @Query("SELECT * FROM dictionary_cache WHERE LOWER(word) = LOWER(:word) ORDER BY updatedAt DESC LIMIT 1")
+    suspend fun getByWord(word: String): DictionaryCacheEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(entity: DictionaryCacheEntity)
+}
+
+@Dao
+interface LessonCacheDao {
+    @Query("SELECT * FROM lesson_cache WHERE cacheKey = :cacheKey LIMIT 1")
+    suspend fun getByKey(cacheKey: String): LessonCacheEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(entity: LessonCacheEntity)
 }

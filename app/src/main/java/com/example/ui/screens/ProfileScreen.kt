@@ -24,9 +24,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.RecordVoiceOver
@@ -44,11 +46,14 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,6 +75,7 @@ import com.example.data.model.LanguageCatalog
 import com.example.data.model.ThemeMode
 import com.example.data.model.TranslationTone
 import com.example.ui.components.LanguagePickerSheet
+import com.example.ui.components.OfflineLanguagePacksSheet
 import com.example.ui.theme.BrandHeroGradient
 import com.example.ui.viewmodel.ProfileViewModel
 import java.util.Locale
@@ -81,13 +87,25 @@ fun ProfileScreen(
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val stats by viewModel.stats.collectAsStateWithLifecycle()
+    val downloadedPacks by viewModel.downloadedOfflinePacks.collectAsStateWithLifecycle()
+    val downloadingPacks by viewModel.downloadingOfflinePacks.collectAsStateWithLifecycle()
+    val offlineActionMessage by viewModel.offlineActionMessage.collectAsStateWithLifecycle()
+
+    val snackbarHostState = remember { SnackbarHostState() }
 
     var showEditProfile by remember { mutableStateOf(false) }
     var showAppLangDialog by remember { mutableStateOf(false) }
     var showDefaultTargetPicker by remember { mutableStateOf(false) }
+    var showOfflinePacksSheet by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showHelpDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(offlineActionMessage) {
+        val msg = offlineActionMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(msg)
+        viewModel.clearOfflineActionMessage()
+    }
 
     val initials = remember(settings.userName) {
         settings.userName
@@ -262,6 +280,38 @@ fun ProfileScreen(
                 }
             }
 
+            // 3b. Offline Mode & On-Device Packs
+            item {
+                SettingsSectionCard(title = "Offline Mode & Language Packs", icon = Icons.Rounded.OfflinePin) {
+                    SettingsSwitchRow(
+                        title = "Prefer Offline Translation",
+                        subtitle = "Translate using on-device ML Kit models, Phrasebook, and saved history without calling cloud AI",
+                        checked = settings.offlineModeOnly,
+                        onCheckedChange = viewModel::updateOfflineModeOnly,
+                        switchModifier = Modifier.testTag("offline_mode_switch")
+                    )
+
+                    Spacer(modifier = Modifier.height(6.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    SettingsClickableRow(
+                        icon = Icons.Rounded.CloudDownload,
+                        title = "Manage Offline Language Packs",
+                        subtitle = if (downloadedPacks.isEmpty()) {
+                            "Download language packs for full offline sentence translation"
+                        } else {
+                            "${downloadedPacks.size} language pack(s) ready on this device"
+                        },
+                        onClick = {
+                            viewModel.refreshOfflinePacks()
+                            showOfflinePacksSheet = true
+                        },
+                        modifier = Modifier.testTag("manage_offline_packs_row")
+                    )
+                }
+            }
+
             // 4. Speech Settings
             item {
                 SettingsSectionCard(title = "Speech & Audio", icon = Icons.Rounded.RecordVoiceOver) {
@@ -360,6 +410,13 @@ fun ProfileScreen(
 
             item { Spacer(modifier = Modifier.height(16.dp)) }
         }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(12.dp)
+        )
     }
 
     if (showEditProfile) {
@@ -490,14 +547,29 @@ fun ProfileScreen(
                         "Use Smart Hybrid for fast Latin & Devanagari scans, or AI Vision for Arabic, Tamil, CJK, Cyrillic, and handwriting."
                     )
                     HelpTip(
-                        "100% Offline Phrasebook",
-                        "Open History → Phrasebook anytime without internet to browse essential phrases or add your own custom phrases with audio."
+                        "Offline Packs & Phrasebook",
+                        "Download Offline Language Packs here in Profile (or from Home) to translate full sentences without internet. Saved history, the built-in lexicon, and the Phrasebook always work offline."
                     )
                 }
             },
             confirmButton = {
                 Button(onClick = { showHelpDialog = false }) { Text("Got It") }
             }
+        )
+    }
+
+    if (showOfflinePacksSheet) {
+        OfflineLanguagePacksSheet(
+            supportedLanguages = viewModel.supportedOfflineLanguages,
+            downloadedCodes = downloadedPacks,
+            downloadingCodes = downloadingPacks,
+            isOnline = viewModel.isDeviceOnline(),
+            suggestedCodes = listOf(settings.defaultSourceLang, settings.defaultTargetLang, settings.learningTargetLang)
+                .filter { it != LanguageCatalog.AUTO_CODE }
+                .distinct(),
+            onDownloadPack = viewModel::downloadOfflinePack,
+            onDeletePack = viewModel::deleteOfflinePack,
+            onDismiss = { showOfflinePacksSheet = false }
         )
     }
 }
@@ -592,7 +664,8 @@ private fun SettingsSwitchRow(
     title: String,
     subtitle: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    switchModifier: Modifier = Modifier
 ) {
     Row(
         modifier = Modifier
@@ -605,7 +678,7 @@ private fun SettingsSwitchRow(
             Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(modifier = Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = switchModifier)
     }
 }
 

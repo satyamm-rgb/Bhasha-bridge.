@@ -4,15 +4,19 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
         TranslationRecordEntity::class,
         PhrasebookEntity::class,
         DailyWordCacheEntity::class,
-        LearningProgressEntity::class
+        LearningProgressEntity::class,
+        DictionaryCacheEntity::class,
+        LessonCacheEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class BhashaDatabase : RoomDatabase() {
@@ -20,10 +24,48 @@ abstract class BhashaDatabase : RoomDatabase() {
     abstract fun phrasebookDao(): PhrasebookDao
     abstract fun dailyWordDao(): DailyWordDao
     abstract fun learningProgressDao(): LearningProgressDao
+    abstract fun dictionaryCacheDao(): DictionaryCacheDao
+    abstract fun lessonCacheDao(): LessonCacheDao
 
     companion object {
         @Volatile
         private var INSTANCE: BhashaDatabase? = null
+
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS dictionary_cache (
+                        cacheKey TEXT NOT NULL PRIMARY KEY,
+                        word TEXT NOT NULL,
+                        sourceLangCode TEXT NOT NULL,
+                        targetLangCode TEXT NOT NULL,
+                        languageName TEXT NOT NULL,
+                        targetLanguageName TEXT NOT NULL,
+                        phonetic TEXT NOT NULL,
+                        partOfSpeech TEXT NOT NULL,
+                        translation TEXT NOT NULL,
+                        definitionsJson TEXT NOT NULL,
+                        synonymsJson TEXT NOT NULL,
+                        examplesJson TEXT NOT NULL,
+                        updatedAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS lesson_cache (
+                        cacheKey TEXT NOT NULL PRIMARY KEY,
+                        targetLangCode TEXT NOT NULL,
+                        topic TEXT NOT NULL,
+                        isPhrases INTEGER NOT NULL,
+                        itemsJson TEXT NOT NULL,
+                        updatedAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
 
         fun getInstance(context: Context): BhashaDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -31,7 +73,7 @@ abstract class BhashaDatabase : RoomDatabase() {
                     context.applicationContext,
                     BhashaDatabase::class.java,
                     "bhasha_bridge.db"
-                ).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
             }
         }
     }

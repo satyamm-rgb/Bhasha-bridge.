@@ -9,6 +9,7 @@ import com.example.data.local.SettingsDataStore
 import com.example.data.service.GeminiAiService
 import com.example.data.service.HybridOcrService
 import com.example.data.service.NetworkMonitor
+import com.example.data.service.OfflineTranslationService
 import com.example.data.service.SpeechAudioManager
 
 class AppContainer(context: Context) {
@@ -18,6 +19,7 @@ class AppContainer(context: Context) {
     val settingsDataStore: SettingsDataStore by lazy { SettingsDataStore(appContext) }
     val geminiAiService: GeminiAiService by lazy { GeminiAiService() }
     val hybridOcrService: HybridOcrService by lazy { HybridOcrService(geminiAiService) }
+    val offlineTranslationService: OfflineTranslationService by lazy { OfflineTranslationService() }
     val networkMonitor: NetworkMonitor by lazy { NetworkMonitor(appContext) }
     val speechAudioManager: SpeechAudioManager by lazy { SpeechAudioManager(appContext) }
 
@@ -27,6 +29,7 @@ class AppContainer(context: Context) {
             settingsDataStore = settingsDataStore,
             geminiAiService = geminiAiService,
             hybridOcrService = hybridOcrService,
+            offlineTranslationService = offlineTranslationService,
             networkMonitor = networkMonitor
         )
     }
@@ -53,5 +56,6 @@ class AppContainer(context: Context) {
     fun release() {
         speechAudioManager.release()
         hybridOcrService.close()
+        offlineTranslationService.close()
     }
 }

@@ -73,7 +73,9 @@ data class TranslationResult(
     val nuanceNote: String = "",
     val tone: TranslationTone = TranslationTone.CONVERSATIONAL,
     val recordId: Long = 0L,
-    val isFavorite: Boolean = false
+    val isFavorite: Boolean = false,
+    val isOffline: Boolean = false,
+    val engineLabel: String = "Gemini AI"
 )
 
 data class CameraTranslationResult(
@@ -154,7 +156,8 @@ data class UserSettings(
     val speechPitch: Float = 1.0f,
     val autoSpeakVoice: Boolean = true,
     val autoSpeakConversation: Boolean = true,
-    val learningTargetLang: String = "es"
+    val learningTargetLang: String = "es",
+    val offlineModeOnly: Boolean = false
 )
 
 @Serializable

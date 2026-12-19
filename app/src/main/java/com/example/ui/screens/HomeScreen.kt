@@ -11,6 +11,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +27,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -34,6 +37,8 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Forum
@@ -45,6 +50,8 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.WifiOff
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -74,6 +81,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
@@ -94,6 +103,7 @@ import com.example.ui.components.BhashaBridgeEmblem
 import com.example.ui.components.ErrorBannerCard
 import com.example.ui.components.LanguagePickerSheet
 import com.example.ui.components.LanguageSelectorBar
+import com.example.ui.components.OfflineLanguagePacksSheet
 import com.example.ui.components.ShimmerLoadingCard
 import com.example.ui.components.shareTranslationText
 import com.example.ui.theme.AccentAmber
@@ -114,19 +124,31 @@ fun HomeScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val recentHistory by viewModel.recentHistory.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val downloadedPacks by viewModel.downloadedOfflinePacks.collectAsStateWithLifecycle()
+    val downloadingPacks by viewModel.downloadingOfflinePacks.collectAsStateWithLifecycle()
     val ttsState by viewModel.ttsState.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showSourcePicker by remember { mutableStateOf(false) }
     var showTargetPicker by remember { mutableStateOf(false) }
+    var showOfflinePacksSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(uiState.snackbarMessage) {
         val msg = uiState.snackbarMessage ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(msg)
         viewModel.clearSnackbar()
+    }
+
+    LaunchedEffect(uiState.translationState) {
+        if (uiState.translationState !is UiState.Idle) {
+            listState.animateScrollToItem(index = 3)
+        }
     }
 
     val greeting = remember {
@@ -139,6 +161,7 @@ fun HomeScreen(
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 760.dp)
@@ -151,6 +174,66 @@ fun HomeScreen(
                 HomeBrandHeader(
                     greeting = "$greeting, ${settings.userName.substringBefore(" ")}"
                 )
+            }
+
+            // 1b. Quick Offline Mode & Language Packs Strip
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val isOfflineActive = settings.offlineModeOnly || !uiState.isDeviceOnline
+                    FilterChip(
+                        selected = settings.offlineModeOnly,
+                        onClick = { viewModel.toggleOfflineMode(!settings.offlineModeOnly) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = if (isOfflineActive) Icons.Rounded.WifiOff else Icons.Rounded.CloudDone,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = when {
+                                    settings.offlineModeOnly -> "Offline Mode On"
+                                    !uiState.isDeviceOnline -> "Offline Fallback"
+                                    else -> "Online + Offline"
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        modifier = Modifier.testTag("home_offline_mode_chip")
+                    )
+
+                    AssistChip(
+                        onClick = {
+                            viewModel.refreshOfflineStatus()
+                            showOfflinePacksSheet = true
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = if (downloadedPacks.isNotEmpty()) Icons.Rounded.OfflinePin else Icons.Rounded.CloudDownload,
+                                contentDescription = null,
+                                tint = if (downloadedPacks.isNotEmpty()) AccentEmerald else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = if (downloadedPacks.isEmpty()) {
+                                    "Offline Packs"
+                                } else {
+                                    "Packs (${downloadedPacks.size})"
+                                },
+                                maxLines = 1
+                            )
+                        },
+                        modifier = Modifier.testTag("home_offline_packs_chip")
+                    )
+                }
             }
 
             // 2. Language Selector Bar
@@ -181,7 +264,11 @@ fun HomeScreen(
                         }
                     },
                     onClearClick = viewModel::clearInput,
-                    onTranslateClick = viewModel::translate
+                    onTranslateClick = {
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                        viewModel.translate()
+                    }
                 )
             }
 
@@ -195,12 +282,23 @@ fun HomeScreen(
                     when (state) {
                         UiState.Idle -> Spacer(modifier = Modifier.height(0.dp))
                         UiState.Loading -> ShimmerLoadingCard(
-                            label = "Translating with Bhasha Bridge AI…"
+                            label = if (settings.offlineModeOnly || !uiState.isDeviceOnline) {
+                                "Translating offline on-device…"
+                            } else {
+                                "Translating with Bhasha Bridge AI…"
+                            }
                         )
                         is UiState.Error -> ErrorBannerCard(
                             message = state.message,
                             onRetry = if (uiState.inputText.isNotBlank()) {
                                 { viewModel.translate() }
+                            } else null,
+                            actionLabel = if (uiState.missingOfflinePackCodes.isNotEmpty()) "Offline Packs" else null,
+                            onAction = if (uiState.missingOfflinePackCodes.isNotEmpty()) {
+                                {
+                                    viewModel.refreshOfflineStatus()
+                                    showOfflinePacksSheet = true
+                                }
                             } else null
                         )
                         is UiState.Success -> TranslationResultCard(
@@ -391,6 +489,22 @@ fun HomeScreen(
                 showTargetPicker = false
             },
             onDismiss = { showTargetPicker = false }
+        )
+    }
+
+    if (showOfflinePacksSheet) {
+        OfflineLanguagePacksSheet(
+            supportedLanguages = viewModel.supportedOfflineLanguages,
+            downloadedCodes = downloadedPacks,
+            downloadingCodes = downloadingPacks,
+            isOnline = uiState.isDeviceOnline,
+            suggestedCodes = (uiState.missingOfflinePackCodes + listOf(
+                uiState.sourceLangCode,
+                uiState.targetLangCode
+            )).filter { it != LanguageCatalog.AUTO_CODE }.distinct(),
+            onDownloadPack = viewModel::downloadOfflinePack,
+            onDeletePack = viewModel::deleteOfflinePack,
+            onDismiss = { showOfflinePacksSheet = false }
         )
     }
 }
@@ -606,6 +720,7 @@ private fun TranslationInputCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TranslationResultCard(
     result: TranslationResult,
@@ -634,9 +749,10 @@ private fun TranslationResultCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                FlowRow(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
@@ -659,6 +775,30 @@ private fun TranslationResultCard(
                             color = MaterialTheme.colorScheme.secondary,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
+                    }
+                    if (result.isOffline) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = AccentEmerald.copy(alpha = 0.16f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.OfflinePin,
+                                    contentDescription = null,
+                                    tint = AccentEmerald,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = result.engineLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = AccentEmerald
+                                )
+                            }
+                        }
                     }
                 }
 

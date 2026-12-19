@@ -4,9 +4,11 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.BhashaRepository
+import com.example.data.local.OfflinePackMissingException
 import com.example.data.local.TranslationRecordEntity
 import com.example.data.model.DailyWord
 import com.example.data.model.LanguageCatalog
+import com.example.data.model.LanguageItem
 import com.example.data.model.TranslationMode
 import com.example.data.model.TranslationResult
 import com.example.data.model.TranslationTone
@@ -34,6 +36,8 @@ data class HomeUiState(
     val selectedTone: TranslationTone = TranslationTone.CONVERSATIONAL,
     val translationState: UiState<TranslationResult> = UiState.Idle,
     val dailyWordState: UiState<DailyWord> = UiState.Idle,
+    val missingOfflinePackCodes: List<String> = emptyList(),
+    val isDeviceOnline: Boolean = true,
     val snackbarMessage: String? = null
 )
 
@@ -51,18 +55,24 @@ class HomeViewModel(
     val settings: StateFlow<UserSettings> = repository.settingsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserSettings())
 
+    val downloadedOfflinePacks: StateFlow<Set<String>> = repository.downloadedOfflinePacks
+    val downloadingOfflinePacks: StateFlow<Set<String>> = repository.downloadingOfflinePacks
+    val supportedOfflineLanguages: List<LanguageItem> = repository.supportedOfflineLanguages
+
     val ttsState: StateFlow<TtsPlaybackState> = speechAudioManager.ttsState
 
     init {
         viewModelScope.launch {
             repository.ensurePhrasebookSeeded()
+            repository.refreshOfflinePacks()
             val saved = repository.settingsFlow.first()
             speechAudioManager.updateSpeechParams(saved.speechRate, saved.speechPitch)
             _uiState.update {
                 it.copy(
                     sourceLangCode = saved.defaultSourceLang,
                     targetLangCode = saved.defaultTargetLang,
-                    selectedTone = saved.defaultTone
+                    selectedTone = saved.defaultTone,
+                    isDeviceOnline = repository.isOnline()
                 )
             }
             loadDailyWord(saved.learningTargetLang)
@@ -181,7 +191,14 @@ class HomeViewModel(
         }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(translationState = UiState.Loading) }
+            val online = repository.isOnline()
+            _uiState.update {
+                it.copy(
+                    translationState = UiState.Loading,
+                    missingOfflinePackCodes = emptyList(),
+                    isDeviceOnline = online
+                )
+            }
             try {
                 val preserveFormatting = settings.value.preserveFormatting
                 val result = repository.translateAndSave(
@@ -192,7 +209,20 @@ class HomeViewModel(
                     mode = TranslationMode.TEXT,
                     preserveFormatting = preserveFormatting
                 )
-                _uiState.update { it.copy(translationState = UiState.Success(result)) }
+                _uiState.update {
+                    it.copy(
+                        translationState = UiState.Success(result),
+                        missingOfflinePackCodes = emptyList()
+                    )
+                }
+            } catch (e: OfflinePackMissingException) {
+                Log.w(TAG, "Offline language pack missing: ${e.missingLangCodes}", e)
+                _uiState.update {
+                    it.copy(
+                        translationState = UiState.Error(e.message ?: "Download an offline language pack to translate offline."),
+                        missingOfflinePackCodes = e.missingLangCodes
+                    )
+                }
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "Translation timed out", e)
                 _uiState.update {
@@ -209,6 +239,67 @@ class HomeViewModel(
                         )
                     )
                 }
+            }
+        }
+    }
+
+    fun refreshOfflineStatus() {
+        viewModelScope.launch {
+            repository.refreshOfflinePacks()
+            _uiState.update { it.copy(isDeviceOnline = repository.isOnline()) }
+        }
+    }
+
+    fun toggleOfflineMode(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.settingsDataStore.updateOfflineModeOnly(enabled)
+            _uiState.update {
+                it.copy(
+                    isDeviceOnline = repository.isOnline(),
+                    snackbarMessage = if (enabled) {
+                        "Prefer Offline mode enabled"
+                    } else {
+                        "Auto Cloud + Offline fallback enabled"
+                    }
+                )
+            }
+        }
+    }
+
+    fun downloadOfflinePack(langCode: String) {
+        val langName = LanguageCatalog.findByCode(langCode).name
+        viewModelScope.launch {
+            val res = repository.downloadOfflinePack(langCode)
+            _uiState.update { state ->
+                val updatedMissing = if (res.isSuccess) {
+                    state.missingOfflinePackCodes - langCode
+                } else {
+                    state.missingOfflinePackCodes
+                }
+                state.copy(
+                    missingOfflinePackCodes = updatedMissing,
+                    snackbarMessage = if (res.isSuccess) {
+                        "$langName offline pack ready"
+                    } else {
+                        res.exceptionOrNull()?.localizedMessage ?: "Failed to download $langName pack"
+                    }
+                )
+            }
+        }
+    }
+
+    fun deleteOfflinePack(langCode: String) {
+        val langName = LanguageCatalog.findByCode(langCode).name
+        viewModelScope.launch {
+            val res = repository.deleteOfflinePack(langCode)
+            _uiState.update {
+                it.copy(
+                    snackbarMessage = if (res.isSuccess) {
+                        "$langName offline pack removed"
+                    } else {
+                        res.exceptionOrNull()?.localizedMessage ?: "Could not remove $langName pack"
+                    }
+                )
             }
         }
     }

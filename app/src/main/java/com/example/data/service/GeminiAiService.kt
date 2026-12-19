@@ -28,6 +28,11 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.json.JSONObject
 
 private const val TAG = "GeminiAiService"
@@ -185,17 +190,17 @@ class GeminiAiService {
     )
 
     private val primaryTranslateModel by lazy {
-        buildStructuredModel(PRIMARY_MODEL, ThinkingLevel.LOW, translationSchema, 4096)
+        buildStructuredModel(PRIMARY_MODEL, ThinkingLevel.LOW, translationSchema, 8192)
     }
     private val fallbackTranslateModel by lazy {
-        buildStructuredModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL, translationSchema, 4096)
+        buildStructuredModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL, translationSchema, 8192)
     }
 
     private val primaryVisionModel by lazy {
-        buildStructuredModel(PRIMARY_MODEL, ThinkingLevel.LOW, visionOcrSchema, 4096)
+        buildStructuredModel(PRIMARY_MODEL, ThinkingLevel.LOW, visionOcrSchema, 8192)
     }
     private val fallbackVisionModel by lazy {
-        buildStructuredModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL, visionOcrSchema, 4096)
+        buildStructuredModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL, visionOcrSchema, 8192)
     }
 
     private val primaryDictionaryModel by lazy {
@@ -206,24 +211,24 @@ class GeminiAiService {
     }
 
     private val primaryDailyWordModel by lazy {
-        buildStructuredModel(PRIMARY_MODEL, ThinkingLevel.LOW, dailyWordSchema, 2048)
+        buildStructuredModel(PRIMARY_MODEL, ThinkingLevel.LOW, dailyWordSchema, 4096)
     }
     private val fallbackDailyWordModel by lazy {
-        buildStructuredModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL, dailyWordSchema, 2048)
+        buildStructuredModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL, dailyWordSchema, 4096)
     }
 
     private val primaryLessonModel by lazy {
-        buildStructuredModel(PRIMARY_MODEL, ThinkingLevel.LOW, lessonItemsSchema, 6144)
+        buildStructuredModel(PRIMARY_MODEL, ThinkingLevel.LOW, lessonItemsSchema, 8192)
     }
     private val fallbackLessonModel by lazy {
-        buildStructuredModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL, lessonItemsSchema, 6144)
+        buildStructuredModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL, lessonItemsSchema, 8192)
     }
 
     private val primaryQuizModel by lazy {
-        buildStructuredModel(PRIMARY_MODEL, ThinkingLevel.LOW, quizSchema, 6144)
+        buildStructuredModel(PRIMARY_MODEL, ThinkingLevel.LOW, quizSchema, 8192)
     }
     private val fallbackQuizModel by lazy {
-        buildStructuredModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL, quizSchema, 6144)
+        buildStructuredModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL, quizSchema, 8192)
     }
 
     private fun isTransientAiFailure(e: Exception): Boolean {
@@ -321,31 +326,50 @@ class GeminiAiService {
         """.trimIndent()
 
         val rawJson = streamJsonWithFallback(primaryTranslateModel, fallbackTranslateModel, prompt)
+        return parseTranslationJson(
+            rawJson = rawJson,
+            sourceText = text,
+            sourceLangCode = sourceLangCode,
+            targetLangCode = targetLangCode,
+            tone = tone
+        )
+    }
+
+    private fun JsonObject.optStr(key: String, default: String = ""): String =
+        this[key]?.jsonPrimitive?.contentOrNull ?: default
+
+    internal fun parseTranslationJson(
+        rawJson: String,
+        sourceText: String,
+        sourceLangCode: String,
+        targetLangCode: String,
+        tone: TranslationTone
+    ): TranslationResult {
         if (rawJson.isBlank()) {
             throw IllegalStateException("The translation engine returned an empty response. Please try again.")
         }
 
-        val json = JSONObject(rawJson)
-        val translated = json.optString("translatedText").trim()
+        val json = Json.parseToJsonElement(rawJson).jsonObject
+        val translated = json.optStr("translatedText").trim()
         if (translated.isBlank()) {
             throw IllegalStateException("Translation output was empty. Please retry.")
         }
-        val detectedCode = json.optString("detectedLanguageCode", sourceLangCode).ifBlank {
+        val detectedCode = json.optStr("detectedLanguageCode", sourceLangCode).ifBlank {
             if (sourceLangCode == LanguageCatalog.AUTO_CODE) "en" else sourceLangCode
         }
-        val detectedName = json.optString("detectedLanguageName").ifBlank {
+        val detectedName = json.optStr("detectedLanguageName").ifBlank {
             LanguageCatalog.findByCode(detectedCode).name
         }
 
         return TranslationResult(
-            sourceText = text,
+            sourceText = sourceText,
             translatedText = translated,
             sourceLangCode = sourceLangCode,
             targetLangCode = targetLangCode,
             detectedLangCode = detectedCode,
             detectedLangName = detectedName,
-            transliteration = json.optString("transliteration").trim(),
-            nuanceNote = json.optString("nuanceNote").trim(),
+            transliteration = json.optStr("transliteration").trim(),
+            nuanceNote = json.optStr("nuanceNote").trim(),
             tone = tone
         )
     }
@@ -369,19 +393,26 @@ class GeminiAiService {
         }
 
         val rawJson = streamMultimodalJsonWithFallback(primaryVisionModel, fallbackVisionModel, promptContent)
+        return parseVisionOcrJson(rawJson = rawJson, targetLangCode = targetLangCode)
+    }
+
+    internal fun parseVisionOcrJson(
+        rawJson: String,
+        targetLangCode: String
+    ): CameraTranslationResult {
         if (rawJson.isBlank()) {
             throw IllegalStateException("Vision OCR returned an empty response.")
         }
 
-        val json = JSONObject(rawJson)
-        val extracted = json.optString("extractedText").trim()
-        val translated = json.optString("translatedText").trim()
+        val json = Json.parseToJsonElement(rawJson).jsonObject
+        val extracted = json.optStr("extractedText").trim()
+        val translated = json.optStr("translatedText").trim()
         if (extracted.isBlank()) {
             throw IllegalStateException("No readable text was detected in this image. Try closer framing or better lighting.")
         }
 
-        val detectedCode = json.optString("detectedLanguageCode", "en").ifBlank { "en" }
-        val detectedName = json.optString("detectedLanguageName").ifBlank {
+        val detectedCode = json.optStr("detectedLanguageCode", "en").ifBlank { "en" }
+        val detectedName = json.optStr("detectedLanguageName").ifBlank {
             LanguageCatalog.findByCode(detectedCode).name
         }
 
@@ -391,7 +422,7 @@ class GeminiAiService {
             detectedLangCode = detectedCode,
             detectedLangName = detectedName,
             targetLangCode = targetLangCode,
-            transliteration = json.optString("transliteration").trim(),
+            transliteration = json.optStr("transliteration").trim(),
             engineUsed = "Gemini AI Vision"
         )
     }

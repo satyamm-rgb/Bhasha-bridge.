@@ -126,6 +126,8 @@ dependencies {
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.mlkit.text.recognition)
   implementation(libs.mlkit.text.recognition.devanagari)
+  implementation(libs.mlkit.translate)
+  implementation(libs.mlkit.language.id)
   // implementation(libs.logging.interceptor)
   // implementation(libs.moshi.kotlin)
   // implementation(libs.okhttp)

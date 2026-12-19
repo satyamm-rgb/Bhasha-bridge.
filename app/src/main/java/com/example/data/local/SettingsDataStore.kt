@@ -36,6 +36,7 @@ class SettingsDataStore(private val context: Context) {
         val AUTO_SPEAK_VOICE = booleanPreferencesKey("auto_speak_voice")
         val AUTO_SPEAK_CONVERSATION = booleanPreferencesKey("auto_speak_conversation")
         val LEARNING_TARGET_LANG = stringPreferencesKey("learning_target_lang")
+        val OFFLINE_MODE_ONLY = booleanPreferencesKey("offline_mode_only")
     }
 
     val settingsFlow: Flow<UserSettings> = context.bhashaDataStore.data.map { prefs ->
@@ -57,7 +58,8 @@ class SettingsDataStore(private val context: Context) {
             speechPitch = prefs[Keys.SPEECH_PITCH] ?: 1.0f,
             autoSpeakVoice = prefs[Keys.AUTO_SPEAK_VOICE] ?: true,
             autoSpeakConversation = prefs[Keys.AUTO_SPEAK_CONVERSATION] ?: true,
-            learningTargetLang = prefs[Keys.LEARNING_TARGET_LANG] ?: "hi"
+            learningTargetLang = prefs[Keys.LEARNING_TARGET_LANG] ?: "hi",
+            offlineModeOnly = prefs[Keys.OFFLINE_MODE_ONLY] ?: false
         )
     }
 
@@ -109,5 +111,9 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun updateLearningTargetLang(code: String) {
         context.bhashaDataStore.edit { it[Keys.LEARNING_TARGET_LANG] = code }
+    }
+
+    suspend fun updateOfflineModeOnly(enabled: Boolean) {
+        context.bhashaDataStore.edit { it[Keys.OFFLINE_MODE_ONLY] = enabled }
     }
 }
